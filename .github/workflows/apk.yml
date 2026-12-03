@@ -25,49 +25,44 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # Use the Android SDK preinstalled on GitHub runners.
-      # Do not use android-actions/setup-android here.
-      - name: Install Android SDK components
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      - name: Install Android SDK platform
         run: |
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-
-          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" \
-            -type f -name sdkmanager | sort -V | tail -1)
-
-          if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager not found!"
-            exit 1
-          fi
-
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
 
-          "$SDKMANAGER" \
-            "platforms;android-36-ext1" \
-            "build-tools;36.0.0"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
 
-      - name: Extract Android project
+      - name: Extract project
         run: |
           unzip -q Home-app.zip -d build_src
 
           PROJECT_DIR="build_src/Home-app"
 
-          if [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
-            echo "Gradle project not found!"
-            exit 1
-          fi
+          test -f "$PROJECT_DIR/settings.gradle.kts"
+
+          # Use standard Android API 36
+          sed -i 's/compileSdk { version = release(36) { minorApiLevel = 1 } }/compileSdk = 36/' \
+            "$PROJECT_DIR/app/build.gradle.kts"
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Build Debug APK
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+      - name: Build APK
+        working-directory: build_src/Home-app
+        run: gradle assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: my-apk
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          path: build_src/Home-app/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           
