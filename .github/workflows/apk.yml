@@ -1,32 +1,63 @@
+
 name: Build APK
+
 on:
   push:
     paths:
-      - Home-app.zip
-      - .github/workflows/apk.yml
+      - 'Home-app.zip'
+      - '.github/workflows/apk.yml'
   workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK platform
+        run: |
+          sdkmanager "platforms;android-36-ext1"
+          sdkmanager "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: current
-      - name: Unzip the project
+          gradle-version: '9.3.1'
+
+      - name: Extract Android project
         run: |
           unzip -q Home-app.zip -d build_src
-          DIR=$(dirname "$(find build_src -name settings.gradle.kts | head -1)")
-          echo "Project folder: $DIR"
-          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
-      - name: Build
-        run: gradle assembleDebug
-        working-directory: ${{ env.PROJECT_DIR }}
-      - uses: actions/upload-artifact@v4
+
+          PROJECT_DIR="build_src/Home-app"
+
+          if [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
+            echo "Gradle project not found!"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Build Debug APK
+        working-directory: build_src/Home-app
+        run: gradle assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: my-apk
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          path: build_src/Home-app/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
