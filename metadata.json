@@ -1,8 +1,0 @@
-{
-  "name": "Simple Launcher",
-  "description": "Minimalist OLED-friendly Android home launcher with daily timetable, built-in quick search keyboard, app drawer, and QR scanner.",
-  "requestFramePermissions": [
-    "CAMERA"
-  ],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
